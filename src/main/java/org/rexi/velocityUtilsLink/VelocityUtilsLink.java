@@ -30,6 +30,10 @@ public final class VelocityUtilsLink extends JavaPlugin implements Listener, Plu
         getCommand("vualert").setExecutor(new vualertCommand(this));
         getServer().getMessenger().registerOutgoingPluginChannel(this, "velocityutils:alerts");
 
+        // serverexecute
+        Bukkit.getMessenger().registerOutgoingPluginChannel(this, "velocityutils:serverexecute");
+        Bukkit.getMessenger().registerIncomingPluginChannel(this, "velocityutils:serverexecute", this);
+
 
         // Staffchat & Adminchat
 
@@ -105,41 +109,61 @@ public final class VelocityUtilsLink extends JavaPlugin implements Listener, Plu
 
     @Override
     public void onPluginMessageReceived(String channel, Player player, byte[] message) {
-        if (!channel.equals("velocityutils:staffchat") && !channel.equals("velocityutils:adminchat")) return;
+        if (channel.equals("velocityutils:serverexecute")) {
+            try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(message))) {
 
-        String type = channel.endsWith("adminchat") ? "adminchat" : "staffchat";
+                String sub = in.readUTF();
 
-        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(message))) {
-            String subChannel = in.readUTF();
+                if (sub.equals("execute")) {
+                    String command = in.readUTF();
 
-            if (subChannel.equals("toggle_response")) {
-                UUID playerUUID = UUID.fromString(in.readUTF());
-                boolean toggled = in.readBoolean();
-                String msg = in.readUTF();
+                    Bukkit.getScheduler().runTask(this, () -> {
+                        Bukkit.dispatchCommand(
+                                Bukkit.getConsoleSender(),
+                                command
+                        );
+                    });
+                }
 
-                Player p = Bukkit.getPlayer(playerUUID);
-                if (p == null) return;
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+            return;
+        } else if (channel.equals("velocityutils:staffchat") || channel.equals("velocityutils:adminchat")) {
+            String type = channel.endsWith("adminchat") ? "adminchat" : "staffchat";
 
-                pendingMessages.remove(playerUUID); // Ya lo hemos procesado
+            try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(message))) {
+                String subChannel = in.readUTF();
 
-                if (type.equals("adminchat")) {
-                    if (toggled) {
-                        sendToProxy(p, msg, "adminchat");
-                    } else if (p.hasPermission("velocityutils.staffchat")) {
-                        requestToggleStatus(p, msg, "staffchat");
-                    } else {
-                        sendToNormalChat(p, msg);
-                    }
-                } else if (type.equals("staffchat")) {
-                    if (toggled) {
-                        sendToProxy(p, msg, "staffchat");
-                    } else {
-                        sendToNormalChat(p, msg);
+                if (subChannel.equals("toggle_response")) {
+                    UUID playerUUID = UUID.fromString(in.readUTF());
+                    boolean toggled = in.readBoolean();
+                    String msg = in.readUTF();
+
+                    Player p = Bukkit.getPlayer(playerUUID);
+                    if (p == null) return;
+
+                    pendingMessages.remove(playerUUID); // Ya lo hemos procesado
+
+                    if (type.equals("adminchat")) {
+                        if (toggled) {
+                            sendToProxy(p, msg, "adminchat");
+                        } else if (p.hasPermission("velocityutils.staffchat")) {
+                            requestToggleStatus(p, msg, "staffchat");
+                        } else {
+                            sendToNormalChat(p, msg);
+                        }
+                    } else if (type.equals("staffchat")) {
+                        if (toggled) {
+                            sendToProxy(p, msg, "staffchat");
+                        } else {
+                            sendToNormalChat(p, msg);
+                        }
                     }
                 }
+            } catch (IOException e) {
+                e.printStackTrace();
             }
-        } catch (IOException e) {
-            e.printStackTrace();
         }
     }
 
