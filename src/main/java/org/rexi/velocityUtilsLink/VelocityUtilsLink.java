@@ -34,6 +34,10 @@ public final class VelocityUtilsLink extends JavaPlugin implements Listener, Plu
         Bukkit.getMessenger().registerOutgoingPluginChannel(this, "velocityutils:serverexecute");
         Bukkit.getMessenger().registerIncomingPluginChannel(this, "velocityutils:serverexecute", this);
 
+        // Sounds
+        Bukkit.getMessenger().registerOutgoingPluginChannel(this, "velocityutils:sounds");
+        Bukkit.getMessenger().registerIncomingPluginChannel(this, "velocityutils:sounds", this);
+
 
         // Staffchat & Adminchat
 
@@ -164,6 +168,33 @@ public final class VelocityUtilsLink extends JavaPlugin implements Listener, Plu
             } catch (IOException e) {
                 e.printStackTrace();
             }
+        } else if (channel.equals("velocityutils:sounds")) {
+            try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(message))) {
+
+                String sub = in.readUTF();
+
+                if (sub.equals("sound")) {
+                    String target = in.readUTF();
+                    String soundName = in.readUTF();
+
+                    Bukkit.getScheduler().runTask(this, () -> {
+                        if (target.equals("*")) {
+                            for (Player online : Bukkit.getOnlinePlayers()) {
+                                playSound(online, soundName);
+                            }
+                        } else {
+                            Player targetPlayer = Bukkit.getPlayerExact(target);
+
+                            if (targetPlayer != null) {
+                                playSound(targetPlayer, soundName);
+                            }
+                        }
+                    });
+                }
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+            return;
         }
     }
 
@@ -192,6 +223,19 @@ public final class VelocityUtilsLink extends JavaPlugin implements Listener, Plu
             player.sendPluginMessage(this, "velocityutils:" + channelName, out.toByteArray());
         } catch (IOException e) {
             e.printStackTrace();
+        }
+    }
+
+    private void playSound(Player player, String soundName) {
+        try {
+            player.playSound(
+                    player.getLocation(),
+                    org.bukkit.Sound.valueOf(soundName.toUpperCase()),
+                    1.0f,
+                    1.0f
+            );
+        } catch (IllegalArgumentException e) {
+            getLogger().warning("Unknown sound: " + soundName);
         }
     }
 }
