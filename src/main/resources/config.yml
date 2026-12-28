@@ -1,0 +1,4 @@
+serverexecute:
+  # Copy this value from plugins/VelocityUtils/config.yml on the proxy.
+  # Empty or invalid means disabled. Restart Server after changing it.
+  secret: ''
